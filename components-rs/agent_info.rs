@@ -12,6 +12,7 @@ use crate::stats::apply_concentrator_config;
 use datadog_sidecar::service::agent_info::AgentInfoReader;
 use libdd_common_ffi::slice::CharSlice;
 use std::ffi::c_char;
+use std::ffi::CString;
 
 /// Read all agent /info data in one SHM read and apply env, container-hash and concentrator
 /// config atomically.
@@ -61,6 +62,26 @@ pub unsafe extern "C" fn ddog_apply_agent_info(
                 info.version.as_deref(),
             );
         }
+    }
+}
+
+/// Serialize the current cached agent info as a JSON string.
+/// Returns NULL if no info has been read yet.
+/// The returned pointer must be freed with `ddog_agent_info_json_free`.
+#[no_mangle]
+pub unsafe extern "C" fn ddog_agent_info_as_json(reader: &mut AgentInfoReader) -> *mut c_char {
+    let (_, info) = reader.read();
+    let json = info
+        .as_ref()
+        .and_then(|i| serde_json::to_string(i).ok())
+        .unwrap_or_default();
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+#[no_mangle]
+pub extern "C" fn ddog_agent_info_json_free(ptr: *mut c_char) {
+    if !ptr.is_null() {
+        drop(unsafe { CString::from_raw(ptr) });
     }
 }
 
