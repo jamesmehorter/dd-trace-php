@@ -1466,6 +1466,8 @@ static PHP_MINIT_FUNCTION(ddtrace) {
         ddtrace_module = Z_PTR_P(ddtrace_module_zv);
     }
 
+    ddtrace_generate_session_id();
+
     // Make sure it's available for appsec, before any early returns
     dd_ip_extraction_startup();
 
